@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ASM_games</title>
+    <style>
+        :root { --army-green: #3e4421; --gold: #f1c40f; --dark: #1a1a1a; --red: #c0392b; --blue: #3498db; }
+        body { margin: 0; background: var(--dark); overflow: hidden; font-family: 'Segoe UI', Tahoma, sans-serif; user-select: none; touch-action: none; color: white; }
+        canvas { display: block; background: #242916; }
+
+        /* شاشة فحص الجهاز */
+        #device-screen {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: #111; z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+
+        .ui-panel {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.95); z-index: 1000;
+        }
+
+        .main-btn {
+            background: var(--army-green); color: white; border: 2px solid #fff;
+            padding: 15px 40px; margin: 10px; cursor: pointer; font-size: 20px; border-radius: 8px;
+            width: 260px; transition: 0.3s; text-align: center; font-weight: bold;
+        }
+        .main-btn:hover { background: #5d672d; transform: scale(1.05); }
+
+        /* واجهة البروفايل المتطورة */
+        .profile-container {
+            background: #222; padding: 30px; border-radius: 20px; border: 2px solid var(--gold);
+            text-align: center; width: 85%; max-width: 400px; box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        .avatar-wrapper {
+            position: relative; width: 130px; height: 130px; margin: 0 auto 20px;
+            cursor: pointer; border-radius: 50%; overflow: hidden; border: 4px solid var(--gold);
+        }
+        .avatar-wrapper img { width: 100%; height: 100%; object-fit: cover; }
+        .avatar-wrapper .overlay {
+            position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,0.6);
+            color: white; font-size: 12px; padding: 5px 0; opacity: 0; transition: 0.3s;
+        }
+        .avatar-wrapper:hover .overlay { opacity: 1; }
+
+        .input-field {
+            width: 90%; padding: 12px; margin-bottom: 15px; border-radius: 8px;
+            border: 1px solid #444; background: #111; color: white; text-align: center;
+        }
+
+        /* شريط الحالة العلوي */
+        #top-bar {
+            position: absolute; top: 10px; right: 10px; display: flex; align-items: center;
+            background: rgba(0,0,0,0.8); padding: 5px 15px; border-radius: 50px; 
+            border: 1px solid var(--army-green); z-index: 1100; cursor: pointer;
+        }
+        #mini-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; margin-left: 10px; border: 2px solid var(--gold); }
+
+        #mobile-exit-btn {
+            position: absolute; top: 20px; left: 20px; background: var(--red); color: white;
+            padding: 10px 20px; border-radius: 8px; font-weight: bold; z-index: 2000; display: none;
+        }
+
+        .scroll-container {
+            width: 90%; max-width: 500px; height: 55vh; overflow-y: auto;
+            background: #1a1a1a; border: 2px solid var(--army-green); border-radius: 15px; padding: 15px;
+        }
+        .item-card {
+            background: #252525; margin-bottom: 10px; padding: 15px; border-radius: 10px;
+            display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--army-green);
+        }
+
+        #radar {
+            position: absolute; bottom: 20px; right: 20px; width: 130px; height: 130px;
+            background: rgba(0,30,0,0.7); border: 2px solid var(--army-green); border-radius: 50%; overflow: hidden;
+        }
+
+        #mobile-btns {
+            position: absolute; bottom: 30px; left: 30px; display: none; grid-template-columns: repeat(3, 70px); gap: 10px; z-index: 1500;
+        }
+        .ctrl { width: 70px; height: 70px; background: rgba(255,255,255,0.1); border: 2px solid #fff; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 30px; }
+        #fire-btn { position: absolute; bottom: 30px; left: 280px; width: 100px; height: 100px; background: rgba(255,0,0,0.3); border-radius: 50%; border: 3px solid #f00; z-index: 1500; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<!-- فحص الجهاز -->
+<div id="device-screen">
+    <h1 style="color:var(--gold)">ASM_games</h1>
+    <p id="device-status">جاري فحص العتاد...</p>
+    <div id="start-app-btn" class="main-btn hidden" onclick="initApp()">تشغيل اللعبة</div>
+</div>
+
+<!-- شريط علوي -->
+<div id="top-bar" class="hidden" onclick="openTab('profile-panel')">
+    <div style="text-align: left;">
+        <div id="p-name-top">الجندي المستجد</div>
+        <div style="color:var(--gold); font-size:12px;">رصيد: $<span id="money-top">0</span></div>
+    </div>
+    <img src="https://via.placeholder.com/100" id="mini-avatar">
+</div>
+
+<div id="mobile-exit-btn" onclick="stopGame()">انسحاب</div>
+
+<!-- القائمة الرئيسية -->
+<div id="menu-panel" class="ui-panel hidden">
+    <h1 style="color:var(--gold); font-size: 45px; text-shadow: 3px 3px #000; margin-bottom: 30px;">ASM_games</h1>
+    <button class="main-btn" onclick="startGame()">بدء المعركة</button>
+    <button class="main-btn" onclick="openTab('mission-panel')">المهمات (100)</button>
+    <button class="main-btn" onclick="openTab('shop-panel')">المتجر (دبابة 100)</button>
+    <button class="main-btn" onclick="openTab('profile-panel')" style="background:#444">الملف الشخصي</button>
+</div>
+
+<!-- الملف الشخصي -->
+<div id="profile-panel" class="ui-panel hidden">
+    <div class="profile-container">
+        <h2 style="color:var(--gold); margin-top:0;">بيانات القائد</h2>
+        
+        <div class="avatar-wrapper" onclick="document.getElementById('avatar-input').click()">
+            <img src="https://via.placeholder.com/100" id="prof-img">
+            <div class="overlay">تغيير الصورة</div>
+        </div>
+        <!-- مدخل الصور المخفي -->
+        <input type="file" id="avatar-input" hidden accept="image/*">
+        
+        <input type="text" id="name-input" class="input-field" placeholder="اسم القائد">
+        <input type="text" id="google-input" class="input-field" placeholder="رابط Google / Pinterest">
+        
+        <div style="margin: 15px 0; font-size: 14px; color: #aaa;">
+            المهمة الحالية: <span id="prof-mission">1</span> <br>
+            إجمالي القتلى: <span id="prof-kills">0</span>
+        </div>
+
+        <button class="main-btn" onclick="saveProfile()" style="width:100%; margin: 5px 0;">حفظ البيانات</button>
+        <button class="main-btn" onclick="closeTabs()" style="background:#555; width:100%; margin: 5px 0;">رجوع</button>
+    </div>
+</div>
+
+<!-- المتجر والمهمات -->
+<div id="mission-panel" class="ui-panel hidden">
+    <h2 style="color:var(--gold)">السجل العسكري</h2>
+    <div class="scroll-container" id="mission-list"></div>
+    <button class="main-btn" onclick="closeTabs()">رجوع</button>
+</div>
+
+<div id="shop-panel" class="ui-panel hidden">
+    <h2 style="color:var(--gold)">المخزن الحربي</h2>
+    <div class="scroll-container" id="shop-list"></div>
+    <button class="main-btn" onclick="closeTabs()">رجوع</button>
+</div>
+
+<!-- اللعب -->
+<div id="game-hud" class="hidden" style="position:absolute; top:20px; right:20px; z-index:500; pointer-events:none; text-align:right;">
+    <div style="background:rgba(0,0,0,0.8); padding:15px; border-radius:12px; border-right:5px solid var(--gold); min-width: 150px;">
+        <div style="font-size:22px; font-weight:bold;">الدرع: <span id="hp-txt">100</span>%</div>
+        <div style="color:var(--gold); margin: 5px 0;">المهمة: <span id="cur-mission-txt">1</span></div>
+        <div id="mission-goal-txt" style="font-size:13px; color: #0f0;">الهدف: تدمير 3 أعداء</div>
+    </div>
+</div>
+
+<div id="radar" class="hidden"><canvas id="radar-canvas" width="130" height="130"></canvas></div>
+
+<div id="mobile-btns">
+    <div></div><div class="ctrl" id="btn-u">↑</div><div></div>
+    <div class="ctrl" id="btn-l">←</div><div></div><div class="ctrl" id="btn-r">→</div>
+</div>
+<div id="fire-btn" class="hidden"></div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const rCanvas = document.getElementById('radar-canvas');
+const rCtx = rCanvas.getContext('2d');
+
+// --- بيانات اللاعب ---
+let user = {
+    name: "جندي مجهول",
+    avatar: "https://via.placeholder.com/100",
+    money: 0,
+    currentMission: 1,
+    kills: 0,
+    ownedTanks: [0],
+    activeTankIndex: 0,
+    googleLink: ""
+};
+
+let isTouchDevice = false;
+
+// --- نظام كشف الأجهزة والتحميل ---
+window.onload = () => {
+    isTouchDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 0);
+    const status = document.getElementById('device-status');
+    status.innerText = isTouchDevice ? "تم تفعيل وضع (اللمس) للايباد والجوال" : "تم تفعيل وضع (الكمبيوتر) - اختصار ESC للخروج";
+    
+    if(localStorage.getItem('tankSim_v6')) {
+        user = JSON.parse(localStorage.getItem('tankSim_v6'));
+    }
+    
+    setTimeout(() => {
+        document.getElementById('start-app-btn').classList.remove('hidden');
+    }, 800);
+};
+
+function initApp() {
+    document.getElementById('device-screen').classList.add('hidden');
+    document.getElementById('menu-panel').classList.remove('hidden');
+    document.getElementById('top-bar').classList.remove('hidden');
+    updateUI();
+}
+
+// --- إدارة الملف الشخصي والصور ---
+const avatarInput = document.getElementById('avatar-input');
+avatarInput.onchange = function(e) {
+    const file = e.target.files[0];
+    if (file) {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            user.avatar = event.target.result; // حفظ كـ Base64
+            saveData();
+            updateUI();
+        };
+        reader.readAsDataURL(file);
+    }
+};
+
+function saveProfile() {
+    const n = document.getElementById('name-input').value;
+    if(n) user.name = n;
+    user.googleLink = document.getElementById('google-input').value;
+    saveData();
+    updateUI();
+    closeTabs();
+}
+
+function updateUI() {
+    document.getElementById('money-top').innerText = user.money;
+    document.getElementById('p-name-top').innerText = user.name;
+    document.getElementById('mini-avatar').src = user.avatar;
+    document.getElementById('prof-img').src = user.avatar;
+    document.getElementById('name-input').value = user.name;
+    document.getElementById('google-input').value = user.googleLink;
+    document.getElementById('prof-mission').innerText = user.currentMission;
+    document.getElementById('prof-kills').innerText = user.kills;
+}
+
+function saveData() {
+    localStorage.setItem('tankSim_v6', JSON.stringify(user));
+}
+
+// --- المتجر والدبابات (100) ---
+const tankModels = [];
+for(let i=0; i<100; i++) {
+    tankModels.push({
+        name: i === 0 ? "المدرعة الأساسية" : `فانتوم T-${i+100}`,
+        price: i * 2000,
+        hp: 100 + (i * 20),
+        speed: 4 + (i * 0.06),
+        power: 30 + (i * 12),
+        color: `hsl(${i * 25}, 50%, 40%)`
+    });
+}
+
+function openTab(id) {
+    document.querySelectorAll('.ui-panel').forEach(p => p.classList.add('hidden'));
+    document.getElementById(id).classList.remove('hidden');
+    if(id === 'shop-panel') renderShop();
+    if(id === 'mission-panel') renderMissions();
+}
+
+function closeTabs() {
+    document.querySelectorAll('.ui-panel').forEach(p => p.classList.add('hidden'));
+    document.getElementById('menu-panel').classList.remove('hidden');
+}
+
+function renderShop() {
+    const list = document.getElementById('shop-list');
+    list.innerHTML = '';
+    tankModels.forEach((t, i) => {
+        const owned = user.ownedTanks.includes(i);
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `<div><strong>${t.name}</strong><br><small>درع: ${t.hp} | قوة: ${t.power}</small></div>
+            <button class="main-btn" style="width:100px; padding:8px; font-size:12px;" onclick="buyTank(${i})">
+            ${owned ? (user.activeTankIndex === i ? 'مختارة' : 'اختيار') : '$'+t.price}</button>`;
+        list.appendChild(card);
+    });
+}
+
+function buyTank(i) {
+    if(user.ownedTanks.includes(i)) { user.activeTankIndex = i; }
+    else if(user.money >= tankModels[i].price) {
+        user.money -= tankModels[i].price; user.ownedTanks.push(i); user.activeTankIndex = i;
+    } else { alert("الرصيد غير كافٍ!"); }
+    saveData(); renderShop(); updateUI();
+}
+
+function renderMissions() {
+    const list = document.getElementById('mission-list');
+    list.innerHTML = '';
+    for(let i=1; i<=100; i++) {
+        const locked = i > user.currentMission;
+        const card = document.createElement('div');
+        card.className = `item-card ${locked ? 'locked' : ''}`;
+        card.style.opacity = locked ? "0.5" : "1";
+        card.innerHTML = `<div><strong>المهمة العسكرية ${i}</strong></div><span>${locked ? '🔒' : '⭐'}</span>`;
+        list.appendChild(card);
+    }
+}
+
+// --- المحرك الرئيسي للعبة ---
+let gameState = 'MENU';
+const WORLD = { w: 5000, h: 5000 };
+const cam = { x: 0, y: 0 };
+const keys = {};
+const mob = { u: false, l: false, r: false, f: false };
+
+window.onkeydown = (e) => { 
+    keys[e.code] = true; 
+    if(!isTouchDevice && e.code === 'Escape' && gameState === 'PLAYING') stopGame(); 
+};
+window.onkeyup = (e) => keys[e.code] = false;
+
+if(isTouchDevice) {
+    const bind = (id, k) => {
+        const el = document.getElementById(id);
+        el.ontouchstart = (e)=>{ e.preventDefault(); mob[k]=true; };
+        el.ontouchend = (e)=>{ e.preventDefault(); mob[k]=false; };
+    };
+    bind('btn-u', 'u'); bind('btn-l', 'l'); bind('btn-r', 'r');
+    const f = document.getElementById('fire-btn');
+    f.ontouchstart = (e)=>{ e.preventDefault(); mob.f = true; };
+    f.ontouchend = (e)=>{ e.preventDefault(); mob.f = false; };
+}
+
+class Player {
+    constructor() { this.reset(); }
+    reset() {
+        const t = tankModels[user.activeTankIndex];
+        this.x = 2500; this.y = 2500; this.angle = 0; this.v = 0;
+        this.hp = t.hp; this.maxHp = t.hp; this.speed = t.speed; this.power = t.power; this.color = t.color;
+        this.cooldown = 0;
+    }
+    update() {
+        if(keys['KeyW'] || mob.u) this.v = Math.min(this.v + 0.12, this.speed); else this.v *= 0.94;
+        if(keys['KeyA'] || mob.l) this.angle -= 0.045;
+        if(keys['KeyD'] || mob.r) this.angle += 0.045;
+        this.x += Math.cos(this.angle) * this.v;
+        this.y += Math.sin(this.angle) * this.v;
+        if((keys['Space'] || mob.f) && this.cooldown <= 0) {
+            bullets.push(new Bullet(this.x, this.y, this.angle, true, this.power)); this.cooldown = 14;
+        }
+        this.cooldown--;
+        this.x = Math.max(0, Math.min(WORLD.w, this.x)); this.y = Math.max(0, Math.min(WORLD.h, this.y));
+    }
+    draw() {
+        ctx.save(); ctx.translate(this.x - cam.x, this.y - cam.y); ctx.rotate(this.angle);
+        ctx.fillStyle = this.color; ctx.fillRect(-32, -24, 64, 48); // الجسم
+        ctx.fillStyle = "#111"; ctx.fillRect(-15, -15, 30, 30); ctx.fillRect(12, -6, 42, 12); // البرج
+        ctx.restore();
+    }
+}
+
+class Enemy {
+    constructor() { this.x = Math.random()*WORLD.w; this.y = Math.random()*WORLD.h; this.hp = 90 + (user.currentMission*12); this.angle = Math.random()*6; this.cooldown=100; }
+    update() {
+        const d = Math.hypot(player.x - this.x, player.y - this.y);
+        if(d < 900) {
+            this.angle = Math.atan2(player.y-this.y, player.x-this.x);
+            if(d > 220) { this.x += Math.cos(this.angle)*1.6; this.y += Math.sin(this.angle)*1.6; }
+            if(this.cooldown <= 0) { bullets.push(new Bullet(this.x, this.y, this.angle, false, 18)); this.cooldown=110; }
+        }
+        this.cooldown--;
+    }
+    draw() {
+        ctx.save(); ctx.translate(this.x - cam.x, this.y - cam.y); ctx.rotate(this.angle);
+        ctx.fillStyle = "#5c1a1a"; ctx.fillRect(-26, -20, 52, 40);
+        ctx.fillStyle = "#111"; ctx.fillRect(-12, -12, 24, 24); ctx.fillRect(10, -4, 32, 8);
+        ctx.restore();
+    }
+}
+
+class Bullet {
+    constructor(x, y, a, p, dmg) { this.x=x; this.y=y; this.a=a; this.p=p; this.dmg=dmg; this.s=14; this.life=90; }
+    update() { this.x += Math.cos(this.a)*this.s; this.y += Math.sin(this.a)*this.s; this.life--; }
+    draw() { ctx.fillStyle = this.p ? "#f1c40f" : "#e74c3c"; ctx.beginPath(); ctx.arc(this.x-cam.x, this.y-cam.y, 5, 0, 7); ctx.fill(); }
+}
+
+let player = new Player();
+let enemies = [];
+let bullets = [];
+let sessionKills = 0;
+
+function startGame() {
+    gameState = 'PLAYING';
+    document.getElementById('menu-panel').classList.add('hidden');
+    document.getElementById('game-hud').classList.remove('hidden');
+    document.getElementById('radar').classList.remove('hidden');
+    if(isTouchDevice) {
+        document.getElementById('mobile-btns').style.display = 'grid';
+        document.getElementById('fire-btn').classList.remove('hidden');
+        document.getElementById('mobile-exit-btn').style.display = 'block';
+    }
+    player.reset();
+    bullets = []; enemies = []; sessionKills = 0;
+    for(let i=0; i < 6 + user.currentMission; i++) enemies.push(new Enemy());
+}
+
+function stopGame() {
+    gameState = 'MENU';
+    document.getElementById('menu-panel').classList.remove('hidden');
+    document.getElementById('game-hud').classList.add('hidden');
+    document.getElementById('radar').classList.add('hidden');
+    document.getElementById('mobile-btns').style.display = 'none';
+    document.getElementById('fire-btn').classList.add('hidden');
+    document.getElementById('mobile-exit-btn').style.display = 'none';
+    saveData(); updateUI();
+}
+
+function update() {
+    if(gameState !== 'PLAYING') return;
+    player.update();
+    cam.x = player.x - canvas.width/2; cam.y = player.y - canvas.height/2;
+
+    bullets.forEach((b, i) => {
+        b.update();
+        if(b.p) {
+            enemies.forEach((en, ei) => {
+                if(Math.hypot(b.x-en.x, b.y-en.y) < 38) {
+                    en.hp -= b.dmg; bullets.splice(i, 1);
+                    if(en.hp <= 0) { enemies.splice(ei, 1); user.money += 120; user.kills++; sessionKills++; if(enemies.length < 4) enemies.push(new Enemy()); }
+                }
+            });
+        } else {
+            if(Math.hypot(b.x-player.x, b.y-player.y) < 38) { player.hp -= b.dmg; bullets.splice(i,1); }
+        }
+        if(b.life <= 0) bullets.splice(i, 1);
+    });
+
+    enemies.forEach(en => en.update());
+
+    if(sessionKills >= user.currentMission + 2) {
+        alert("اكتملت المهمة بنجاح! المكافأة: $1500"); user.money += 1500; user.currentMission++; stopGame();
+    }
+    if(player.hp <= 0) { alert("تدمّرت مركبتك! حاول مجدداً."); stopGame(); }
+
+    document.getElementById('hp-txt').innerText = Math.ceil((player.hp/player.maxHp)*100);
+    document.getElementById('cur-mission-txt').innerText = user.currentMission;
+    document.getElementById('mission-goal-txt').innerText = `الهدف: ${sessionKills}/${user.currentMission+2} قتلى`;
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if(gameState !== 'PLAYING') return;
+    
+    // أرضية الشبكة
+    ctx.strokeStyle = "rgba(255,255,255,0.06)";
+    for(let x=-cam.x%120; x<canvas.width; x+=120) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+    for(let y=-cam.y%120; y<canvas.height; y+=120) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+    
+    enemies.forEach(en => en.draw()); 
+    player.draw(); 
+    bullets.forEach(b => b.draw());
+
+    // الرادار
+    rCtx.fillStyle = "rgba(0, 20, 0, 0.85)"; rCtx.fillRect(0,0,130,130);
+    rCtx.fillStyle = "#0f0"; rCtx.fillRect((player.x/WORLD.w)*130, (player.y/WORLD.h)*130, 5, 5);
+    rCtx.fillStyle = "#f00"; enemies.forEach(en => rCtx.fillRect((en.x/WORLD.w)*130, (en.y/WORLD.h)*130, 3, 3));
+}
+
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+window.onresize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+loop();
+</script>
+</body>
+</html>
